@@ -1,0 +1,41 @@
+/* Orden de capas: Tailwind (theme, base), PrimeNG y luego utilidades de Tailwind para poder ajustar componentes. */
+@layer theme, base, primeng, components, utilities;
+
+@import 'tailwindcss';
+@import 'tailwindcss-primeui';
+@import 'primeicons/primeicons.css';
+
+@theme {
+  /* Tipografia corporativa (Corporate S BQ); si no esta instalada se usa la del sistema */
+  /* Colores de estado de la guia TPP */
+  --color-exito: #82b536;
+  --color-advertencia: #cf9f02;
+  --color-informacion: #388bff;
+  --color-error: #dc143c;
+  --font-sans: 'Corporate S BQ', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+html {
+  font-size: 14px;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--p-surface-100);
+  color: var(--p-surface-900);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tarjeta base de las paginas */
+.tarjeta {
+  background: #fff;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 8px;
+}
+
+.consola {
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}

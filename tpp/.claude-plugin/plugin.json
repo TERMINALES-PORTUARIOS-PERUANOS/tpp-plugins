@@ -1,0 +1,10 @@
+{
+  "name": "tpp",
+  "version": "1.0.0",
+  "description": "Skills de desarrollo TPP: front Angular, back Spring Boot, microfrontends del portal, Sonar, seguridad, canalización AWS, BD y MyTPP",
+  "author": {
+    "name": "TPP - Equipo de Desarrollo"
+  },
+  "repository": "https://github.com/tpp/tpp-plugins",
+  "keywords": ["tpp", "angular", "spring-boot", "microfrontend", "sonar"]
+}

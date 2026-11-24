@@ -1,0 +1,92 @@
+# TPP · Gestión de Contratos v3 (CLM) — despliegue en el servidor 172.23.56.211
+# Aislado de Prometheus / Loki / Grafana / Alloy: proyecto, red y volumen propios.
+# Sin build en el servidor y sin Caddy: el HTTPS lo da el nginx del servidor (gestioncontratos.conf) hacia 127.0.0.1:8090.
+# Uso:  cd /opt/.tpp-contratos-v2 && ./cargar-secretos.sh && docker compose up -d db app
+name: tpp-contratos
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tpp_contratos
+      POSTGRES_USER: tpp
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD (ejecute ./cargar-secretos.sh)}
+      TZ: America/Lima
+      PGTZ: America/Lima
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tpp -d tpp_contratos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    cpus: 0.5
+    logging: *logging
+
+  app:
+    image: tpp-contratos:3.0.0-tpp3      # imagen construida fuera del servidor (docker load); desplegar.sh cambia esta etiqueta
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/tpp_contratos
+      DB_USER: tpp
+      DB_PASSWORD: ${DB_PASSWORD}
+      TPP_JWT_SECRET: ${TPP_JWT_SECRET:?Falta TPP_JWT_SECRET (ejecute ./cargar-secretos.sh)}
+      TPP_ADMIN_PASSWORD: ${TPP_ADMIN_PASSWORD:-}   # solo se usa al crear el admin la primera vez
+      TPP_URL_PUBLICA: ${TPP_URL_PUBLICA:?Falta TPP_URL_PUBLICA (ejecute ./cargar-secretos.sh)}
+      TPP_DEMO_DATA: "false"
+      TPP_DOCS_API: "false"                          # Swagger / OpenAPI apagados
+      TPP_AUTH_MODOS: ${TPP_AUTH_MODOS:-LOCAL,PORTAL}       # PORTAL: se entra desde MyTPP con su idToken
+      TPP_MFA: ${TPP_MFA:-OBLIGATORIO}               # OBLIGATORIO | OPCIONAL | DESACTIVADO
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-contratos@tpp.com.pe}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      # Directorio Activo (LDAP/LDAPS): apagado mientras TPP_LDAP_URL esté vacío. Ver correos-ad-firma-v2.md
+      TPP_LDAP_URL: ${TPP_LDAP_URL:-}
+      TPP_LDAP_DOMINIO: ${TPP_LDAP_DOMINIO:-}
+      TPP_LDAP_BASE_DN: ${TPP_LDAP_BASE_DN:-}
+      TPP_LDAP_GRUPOS_ROLES: ${TPP_LDAP_GRUPOS_ROLES:-}
+      TPP_LDAP_CREAR_USUARIOS: ${TPP_LDAP_CREAR_USUARIOS:-true}
+      # MyTPP (ingreso desde el portal). No son secretos: van aquí y no en el .env, porque cargar-secretos.sh lo reescribe.
+      # Valores del ambiente DESA (portalmytppdesa). TPP_PORTAL_ISSUER debe ser el "iss" del idToken de MyTPP; en
+      # producción cambiar el emisor y el tpp-app-core (y el connect-src de gestioncontratos.conf).
+      TPP_PORTAL_ISSUER: ${TPP_PORTAL_ISSUER:-https://cognito-idp.us-east-1.amazonaws.com/us-east-1_bTlhnYQwG}
+      TPP_PORTAL_CLIENT_ID: ${TPP_PORTAL_CLIENT_ID:-}               # vacío = no se valida la audiencia del idToken
+      TPP_PORTAL_URL_API_CORE: ${TPP_PORTAL_URL_API_CORE:-https://qop2tpsom6.execute-api.us-east-1.amazonaws.com/dev/v1/core/}
+      TPP_PORTAL_PERFILES_ROLES: ${TPP_PORTAL_PERFILES_ROLES:-}     # vacío = perfiles GRP_TPP_CONTRATOS_* del código
+      # Perfiles de la BD de seguridad (tpp_credenciales user-config, con el mismo idToken): los grupos del módulo de
+      # seguridad no pasan a Cognito. Desa: lcl_credenciales de MyTPP desa.
+      TPP_PORTAL_URL_PERFILES: ${TPP_PORTAL_URL_PERFILES:-https://ch13w56388.execute-api.us-east-1.amazonaws.com/dev/v1/acceso/user-config}
+      TPP_PORTAL_CREAR_USUARIOS: ${TPP_PORTAL_CREAR_USUARIOS:-true}
+      JAVA_OPTS: "-XX:MaxRAMPercentage=60 -Duser.timezone=America/Lima -Dfile.encoding=UTF-8"
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${PUERTO:-8090}:8080"   # solo loopback: la LAN entra por el nginx del servidor (443)
+    volumes:
+      - ./certificados/confianza:/app/confianza:ro      # CA del Directorio Activo para LDAPS (.crt/.cer/.pem); vacía si no se usa
+    mem_limit: 1g
+    cpus: 1.0
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+volumes:
+  datos_postgres:
