@@ -5,6 +5,6 @@
   "author": {
     "name": "TPP - Equipo de Desarrollo"
   },
-  "repository": "https://github.com/tpp/tpp-plugins",
+  "repository": "https://github.com/TERMINALES-PORTUARIOS-PERUANOS/tpp-plugins",
   "keywords": ["tpp", "angular", "spring-boot", "microfrontend", "sonar"]
 }

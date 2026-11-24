@@ -5,7 +5,7 @@ Marketplace de plugins de Claude Code para el equipo de desarrollo de TPP. Conti
 ## Instalación (una vez por persona)
 
 ```powershell
-claude plugin marketplace add tpp/tpp-plugins
+claude plugin marketplace add TERMINALES-PORTUARIOS-PERUANOS/tpp-plugins
 ```
 ```powershell
 claude plugin install tpp@tpp-plugins
@@ -32,7 +32,7 @@ En el `.claude/settings.json` de un repo TPP:
 ```json
 {
   "extraKnownMarketplaces": {
-    "tpp-plugins": { "source": { "source": "github", "repo": "tpp/tpp-plugins" } }
+    "tpp-plugins": { "source": { "source": "github", "repo": "TERMINALES-PORTUARIOS-PERUANOS/tpp-plugins" } }
   },
   "enabledPlugins": { "tpp@tpp-plugins": true }
 }
