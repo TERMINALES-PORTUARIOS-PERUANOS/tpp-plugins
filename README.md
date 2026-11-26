@@ -18,6 +18,11 @@ Comprobación: en Claude Code escribe `/tpp:` y deben aparecer los comandos.
 ```powershell
 claude plugin marketplace update tpp-plugins
 ```
+```powershell
+claude plugin update tpp@tpp-plugins
+```
+
+Luego reinicia Claude Code (o abre una sesión nueva) para que cargue los cambios.
 
 **Sin acceso a GitHub**: descomprime `tpp-plugins.zip` en una carpeta y ejecuta `claude plugin marketplace add <carpeta>` y luego `claude plugin install tpp@tpp-plugins`.
 
@@ -91,6 +96,6 @@ tpp-plugins/
 1. Edita la skill, plantilla o prompt. Si cambia el comportamiento de una skill de flujo, actualiza también su prompt.
 2. Sube `version` en `tpp/.claude-plugin/plugin.json` y en `.claude-plugin/marketplace.json`.
 3. Valida: `claude plugin validate .`
-4. Haz el commit y el PR, y avisa al equipo para que ejecute `claude plugin marketplace update tpp-plugins`.
+4. Haz el commit y el PR, y avisa al equipo para que ejecute `claude plugin marketplace update tpp-plugins` y `claude plugin update tpp@tpp-plugins`, y reinicie Claude Code.
 
 Origen: `tpp-dev` (guías front/back) y `tpp-kit-ia` (skills, prompts y plantillas, versión 2026-11-19).
