@@ -57,7 +57,7 @@ Quien abra ese repo verá la oferta de instalar el plugin.
 | `/tpp:back-nuevo <nombre-ms>` | Microservicio Java nuevo con el estándar | `prompts/back-nuevo.md` |
 | `/tpp:back-nuevo-copia <ruta-ms-origen> <Controller> <método,...> <puerto>` | Microservicio nuevo copiando estructura y solo los endpoints indicados, con sus tests | `prompts/back-nuevo-copia.md` |
 | `/tpp:migrar-app <ruta-app-usuario>` | Migración de una aplicación entregada por un área a MyTPP | `prompts/migrar-app.md` |
-| `/tpp:pre-commit [archivos o carpeta]` | Revisión antes de commitear con `tpp:sonar`, `tpp:seguridad-dependencias` y `tpp:canalizacion-aws`, con veredicto «listo / no listo» | `prompts/pre-commit.md` |
+| `/tpp:pre-commit [archivos o carpeta]` | Revisión antes de commitear con `tpp:sonar`, `tpp:seguridad-dependencias` y `tpp:canalizacion-aws`, con la rama al día con el remoto antes de revisar, y veredicto «listo / no listo» | `prompts/pre-commit.md` |
 
 Los prompts sirven para quien no tenga el plugin. La primera línea de cada uno indica a qué comando equivale.
 

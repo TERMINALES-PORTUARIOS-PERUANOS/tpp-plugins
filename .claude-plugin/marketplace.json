@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "Plugins de Claude Code para el equipo de desarrollo de TPP",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "plugins": [
     {
       "name": "tpp",
       "source": "./tpp",
       "description": "Skills de desarrollo TPP: front Angular, back Spring Boot, microfrontends del portal, Sonar, seguridad, canalización AWS, BD y MyTPP",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "development"
     }
   ]

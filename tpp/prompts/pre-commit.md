@@ -13,10 +13,13 @@
 ```text
 Antes de commitear, revisa los cambios pendientes de este repo con las skills tpp:sonar,
 tpp:seguridad-dependencias y tpp:canalizacion-aws:
+0. Remoto (primero): git fetch y compara con la rama remota; si estoy por detrás, muéstrame los commits y
+   pregúntame antes de hacer git pull --rebase --autostash. Si hay conflictos, no los resuelvas: lístalos y detente.
 1. Calidad: pruebas y build reales, cobertura de los archivos tocados (sin líneas ni ramas sin cubrir),
    patrones prohibidos y duplicación.
 2. Seguridad: secretos en lo modificado, dependencias con CVE CRITICAL/HIGH, lock sincronizado, versiones parchadas.
 3. Canalización: scripts npm exigidos, claves nuevas en todos los environment*.ts, secretos por variable.
+4. Al final, git fetch otra vez: solo avísame si llegaron commits nuevos.
 Entrega una tabla con ✅/❌ por revisión y el veredicto LISTO PARA COMMIT o NO LISTO con lo que hay que corregir.
 Informa solo resultados reales. No corrijas nada sin preguntar y no hagas commit.
 ```

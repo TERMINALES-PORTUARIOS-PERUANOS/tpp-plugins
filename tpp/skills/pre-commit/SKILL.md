@@ -1,6 +1,6 @@
 ---
 name: pre-commit
-description: Revisión previa al commit en un repo TPP (front o back) sobre los cambios pendientes, aplicando las skills tpp:sonar, tpp:seguridad-dependencias y tpp:canalizacion-aws. Corre pruebas y cobertura de lo tocado, busca patrones prohibidos y secretos, revisa dependencias y archivos de la canalización, y entrega un veredicto "listo / no listo". No hace commit. Uso: /tpp:pre-commit [archivos o carpeta].
+description: Revisión previa al commit en un repo TPP (front o back) sobre los cambios pendientes, aplicando las skills tpp:sonar, tpp:seguridad-dependencias y tpp:canalizacion-aws. Corre pruebas y cobertura de lo tocado, busca patrones prohibidos y secretos, revisa dependencias y archivos de la canalización, comprueba que la rama esté al día con el remoto (pull --rebase previa confirmación), y entrega un veredicto "listo / no listo". No hace commit. Uso: /tpp:pre-commit [archivos o carpeta].
 argument-hint: "[archivos o carpeta]"
 disable-model-invocation: true
 ---
@@ -18,7 +18,22 @@ Si no hay cambios pendientes, dilo y termina.
 - Lista los archivos a revisar y detecta el tipo de repo: front (`angular.json`) o back (`build.gradle`).
 - Ignora lo generado: `dist/`, `build/`, `coverage/`, `node_modules/`, `.angular/`.
 
-## 2. Calidad: `tpp:sonar`
+## 2. Al día con el remoto (antes de revisar)
+
+Va primero para que las pruebas corran una sola vez, sobre el código que se va a commitear, y para detectar conflictos antes de gastar minutos en la revisión.
+
+1. `git fetch` y revisa la rama de seguimiento con `git rev-list --left-right --count HEAD...@{u}`.
+   - Si la rama no tiene upstream, márcalo N/A.
+   - Si no hay conexión o pide credenciales, márcalo ❌ con el motivo.
+2. **Al día** (0 commits por detrás): ✅.
+3. **Por detrás**:
+   - Muestra los commits remotos (`git log --oneline HEAD..@{u}`).
+   - Muestra qué archivos traen que también modificaste tú (`git diff --name-only HEAD...@{u}`, cruzado con el alcance).
+   - **Pregunta** antes de bajarlos con `git pull --rebase --autostash`. Si el usuario no quiere, marca ❌ y sigue con la revisión.
+4. Si el pull deja conflictos, **no los resuelvas solo**: lista los archivos en conflicto, marca ❌, entrega el veredicto NO LISTO y detente.
+5. **Por delante con commits locales sin subir**: solo infórmalo. No hagas push.
+
+## 3. Calidad: `tpp:sonar`
 
 Sigue la sección «Verificación antes de decir "listo"»:
 
@@ -33,7 +48,7 @@ Sigue la sección «Verificación antes de decir "listo"»:
 - **Patrones prohibidos:** búscalos con grep solo sobre lo modificado.
 - **Duplicación:** señala bloques copiados entre los archivos tocados (el límite es ≤ 3 %).
 
-## 3. Seguridad: `tpp:seguridad-dependencias`
+## 4. Seguridad: `tpp:seguridad-dependencias`
 
 Sigue su «Checklist rápido»:
 
@@ -41,7 +56,7 @@ Sigue su «Checklist rápido»:
 - **Front:** si cambió `package.json` o `package-lock.json`, revisa que el lock esté sincronizado (`npm ci --dry-run` o `npm ls`), que las overrides vigentes sigan y que ninguna versión nueva tenga CVE CRITICAL o HIGH conocido.
 - **Back:** si cambió `build.gradle`, revisa que las versiones parchadas sigan en `ext`, en un solo lugar.
 
-## 4. Canalización: `tpp:canalizacion-aws`
+## 5. Canalización: `tpp:canalizacion-aws`
 
 Solo si se tocaron `package.json`, `angular.json`, `environment*.ts`, `buildspec*.yaml`, `build.gradle`, `application.yaml` o `Dockerfile`:
 
@@ -50,7 +65,14 @@ Solo si se tocaron `package.json`, `angular.json`, `environment*.ts`, `buildspec
 - **`application.yaml`:** valores sensibles por `${VARIABLE}`.
 - **`buildspec`:** no tiene token de Sonar ni secretos escritos.
 
-## 5. Veredicto
+## 6. Fetch final
+
+La revisión puede tardar varios minutos. Haz `git fetch` otra vez:
+
+- Si llegaron commits nuevos a la rama remota, **solo avísalo** en el veredicto.
+- No hagas un nuevo pull ni repitas las pruebas.
+
+## 7. Veredicto
 
 | Revisión | Resultado | Detalle |
 |---|---|---|
@@ -60,6 +82,7 @@ Solo si se tocaron `package.json`, `angular.json`, `environment*.ts`, `buildspec
 | Secretos | ✅ / ❌ | archivo:línea (no repitas el valor) |
 | Dependencias | ✅ / ❌ / N/A | |
 | Canalización | ✅ / ❌ / N/A | |
+| Al día con el remoto | ✅ / ❌ / N/A | commits por detrás/delante, conflictos, commits nuevos en el fetch final |
 
 Cierra con **LISTO PARA COMMIT** o **NO LISTO**, y la lista de lo que hay que corregir.
 
