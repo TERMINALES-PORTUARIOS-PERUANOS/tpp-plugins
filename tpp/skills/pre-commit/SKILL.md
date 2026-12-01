@@ -53,8 +53,14 @@ Sigue la sección «Verificación antes de decir "listo"»:
 Sigue su «Checklist rápido»:
 
 - **Secretos:** grep sobre lo modificado de `sonar.login=`, `password`, `secret`, `token`, `apiKey` con valores reales, y de cadenas de conexión con usuario o clave.
-- **Front:** si cambió `package.json` o `package-lock.json`, revisa que el lock esté sincronizado (`npm ci --dry-run` o `npm ls`), que las overrides vigentes sigan y que ninguna versión nueva tenga CVE CRITICAL o HIGH conocido.
-- **Back:** si cambió `build.gradle`, revisa que las versiones parchadas sigan en `ext`, en un solo lugar.
+- **Front — auditoría de dependencias:** córrela en **todo** front, **siempre**, aunque no haya cambiado ninguna dependencia: un advisory nuevo puede volver vulnerable una versión que ya estaba en el lock. Usa el mismo quality gate de la canalización (detalle y supresiones vigentes en `tpp:canalizacion-aws`, sección «Seguridad»):
+  1. Corre `npm audit --omit=dev --audit-level=high --json`.
+  2. Descarta los advisories suprimidos por la canalización.
+  3. Cualquier advisory HIGH o CRITICAL restante es `[BLOQUEA]`: marca ❌, indica el paquete, el advisory y la versión que lo corrige, y el veredicto es **NO LISTO**.
+
+  `npm ls` solo comprueba que el lock esté sincronizado; **no** reemplaza a `npm audit`. Si `npm audit` no se pudo correr (por ejemplo, sin conexión), marca ❌ con el motivo, nunca ✅.
+- **Front — lock:** si cambió `package.json` o `package-lock.json`, revisa también que el lock esté sincronizado (`npm ci --dry-run` o `npm ls`) y que las overrides vigentes sigan.
+- **Back:** revisa **siempre** que las versiones parchadas de `ext` en `build.gradle` no sean menores que las vigentes de `tpp:seguridad-dependencias`, aunque no hayas cambiado `build.gradle`.
 
 ## 5. Canalización: `tpp:canalizacion-aws`
 
