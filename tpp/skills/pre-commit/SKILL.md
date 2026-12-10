@@ -59,6 +59,20 @@ Sigue su «Checklist rápido»:
   3. Cualquier advisory HIGH o CRITICAL restante es `[BLOQUEA]`: marca ❌, indica el paquete, el advisory y la versión que lo corrige, y el veredicto es **NO LISTO**.
   4. **Suprimido no es aprobado:** las supresiones por paquete solo valen para `npm audit`. La etapa OWASP Dependency-Check de la canalización suprime por **CVE**, así que un HIGH o CRITICAL que descartaste en el paso 2 la reprueba igual. Por eso, si ese HIGH o CRITICAL tiene versión corregida (`fixAvailable` no es `false`) y la versión del lock está en el rango vulnerable (`npm ls <paquete> --all`), es `[BLOQUEA Dependency-Check]`: marca ❌, indica la versión instalada y la corregida, propón subir la override y el veredicto es **NO LISTO**. Solo queda ✅ si el advisory no tiene versión corregida.
 
+  5. **Dependency-Check local (obligatorio en todo front):** `npm audit` **no ve** los CVE nuevos de la base NVD que sí usa la canalización (caso dic-2026: `undici` pasó `npm audit` y reprobó con 7 HIGH). Corre la misma etapa antes de dar ✅:
+     1. **Requisitos:** AWS CLI con credenciales que lean `s3://tpp-devops`, Java 17+, `jq` o Python, y `node_modules` instalado (`npm ci`, igual que la canalización). Si falta algo, no improvises: ve a «Si no se puede correr».
+     2. **Herramienta** (una sola vez; versión de la canalización, hoy 12.2.2): descarga `https://github.com/dependency-check/DependencyCheck/releases/download/v12.2.2/dependency-check-12.2.2-release.zip` y descomprímela en `~/.cache/tpp/dependency-check`. Si la canalización usa otra versión, usa esa (míralo en el `buildspec` de CodeBuild o en `tpp:canalizacion-aws`).
+     3. **BD de vulnerabilidades** (la central, nunca la del NVD):
+        `aws s3 cp s3://tpp-devops/dependency-check-db/odc-data-12.2.2.tar.gz <tmp>` y descomprímela en una carpeta temporal.
+        Comprueba su edad con `aws s3api head-object --bucket tpp-devops --key dependency-check-db/odc-data-12.2.2.tar.gz --query LastModified`: si pasa de 72 h, la canalización también reprobaría; avísalo.
+     4. **Supresiones:** `aws s3 cp s3://tpp-devops/buildspec/devsecops/frontend-2026-tpp/analisis-sca/dependency-check-suppressions.xml <tmp>/dc-suppressions.xml`.
+     5. **Escaneo** (mismos parámetros que la canalización):
+        `dependency-check --scan . --format JSON --out <tmp>/reports --project <repo> --data <tmp>/data --noupdate --suppression <tmp>/dc-suppressions.xml --disableAssembly --exclude "**/dist/**" --exclude "**/coverage/**"`
+        En Windows usa `dependency-check.bat`. Escribe los reportes fuera del repo para no ensuciar el `git status`.
+     6. **Resultado:** cuenta `CRITICAL` y `HIGH` en `dependency-check-report.json` (`.dependencies[].vulnerabilities[].severity`). Con cualquiera > 0 marca ❌ `[BLOQUEA Dependency-Check]`, lista paquete, versión instalada, CVE y versión corregida, y el veredicto es **NO LISTO**. Con 0 y la BD vigente, ✅.
+     7. **Si no se puede correr** (sin credenciales, sin Java, sin red, BD de más de 72 h): marca la fila Dependencias con ⚠️ «npm audit OK; Dependency-Check NO verificado: <motivo>». **Nunca ✅.** Dilo en el veredicto como riesgo de que la canalización reprueba.
+     - **Back:** la canalización de los backs también lo corre; si el `buildspec` del repo trae la ruta de supresiones, aplica los mismos pasos con `--scan .` sobre el repo. Si no la trae, ⚠️ no verificado.
+
   `npm ls` solo comprueba que el lock esté sincronizado; **no** reemplaza a `npm audit`. Si `npm audit` no se pudo correr (por ejemplo, sin conexión), marca ❌ con el motivo, nunca ✅.
 - **Front — lock:** si cambió `package.json` o `package-lock.json`, revisa también que el lock esté sincronizado (`npm ci --dry-run` o `npm ls`) y que las overrides vigentes sigan.
 - **Back:** revisa **siempre** que las versiones parchadas de `ext` en `build.gradle` no sean menores que las vigentes de `tpp:seguridad-dependencias`, aunque no hayas cambiado `build.gradle`.
@@ -87,7 +101,7 @@ La revisión puede tardar varios minutos. Haz `git fetch` otra vez:
 | Cobertura de lo tocado | ✅ / ❌ | archivos y líneas sin cubrir |
 | Patrones prohibidos y duplicación | ✅ / ❌ | archivo:línea |
 | Secretos | ✅ / ❌ | archivo:línea (no repitas el valor) |
-| Dependencias | ✅ / ❌ / N/A | |
+| Dependencias | ✅ / ⚠️ / ❌ / N/A | `npm audit` y Dependency-Check local; ⚠️ si este último no se pudo correr (nunca ✅) |
 | Canalización | ✅ / ❌ / N/A | |
 | Al día con el remoto | ✅ / ❌ / N/A | commits por detrás/delante, conflictos, commits nuevos en el fetch final |
 
