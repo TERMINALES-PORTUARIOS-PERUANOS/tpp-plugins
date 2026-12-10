@@ -149,6 +149,25 @@ def dedup(items, clave):
     return list(out.values())
 
 
+def vista_inicial(wb):
+    """Deja cada hoja arriba a la izquierda (la plantilla trae el scroll y la celda activa donde se guardó)."""
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.views import Selection
+    for ws in wb:
+        sv, pn = ws.sheet_view, ws.sheet_view.pane
+        sv.tabSelected = ws is wb.worksheets[0]
+        if pn:
+            ini = f"{get_column_letter(int(pn.xSplit or 0) + 1)}{int(pn.ySplit or 0) + 1}"
+            pn.topLeftCell = ini
+            sv.selection = [Selection(pane="topRight", activeCell=ini[0] + "1", sqref=ini[0] + "1"),
+                            Selection(pane="bottomLeft", activeCell="A" + ini[1:], sqref="A" + ini[1:]),
+                            Selection(pane="bottomRight", activeCell=ini, sqref=ini)]
+        else:
+            sv.topLeftCell = "A1"
+            sv.selection = [Selection(activeCell="A1", sqref="A1")]
+    wb.active = 0
+
+
 def generar_cloud(d, fecha, destino):
     wb = openpyxl.load_workbook(ASSETS / "plantilla_cloud.xlsx")
     portada_y_control(wb, d, fecha)
@@ -164,6 +183,7 @@ def generar_cloud(d, fecha, destino):
     lista_en_seccion(lt, "Implementación Backend", "Autorizar pase:", [i["repo"] for i in items if not i["repo"].lower().startswith("tpp-web")])
     lista_en_seccion(lt, "Implementación Frontend", "Autorizar pase:", [i["repo"] for i in items if i["repo"].lower().startswith("tpp-web")])
     compactar_linea(lt)
+    vista_inicial(wb)
     wb.save(destino)
 
 
@@ -189,6 +209,7 @@ def generar_onpremise(d, fecha, destino):
         for c in range(7, 12):
             lt.cell(r, c).value = None
     compactar_linea(lt)
+    vista_inicial(wb)
     wb.save(destino)
 
 

@@ -28,7 +28,7 @@ Solo se genera el archivo que tenga componentes.
    - `lider`: el líder del proyecto (Ctrl.Cambio). Obligatorio: pregúntalo siempre.
 3. **Escribir el JSON** en el scratchpad y ejecutar:
    ```
-   python ~/.claude/skills/tpp-rdc/scripts/generar_rdc.py datos.json [--out-dir DIR]
+   python "<Base directory de esta skill>/scripts/generar_rdc.py" datos.json [--out-dir DIR]
    ```
    Por defecto los archivos se guardan en la carpeta de Descargas (`~/Downloads`), con el nombre `F-TIPDES-018_RDC_<titulo> - <funcionalidad o HU> - Cloud.xlsx` y `... - On Premise.xlsx`. Por ejemplo: `F-TIPDES-018_RDC_BTS NC Documentario - Modulo Seguimiento de Descargas - On Premise.xlsx`.
    - Pregunta al usuario la funcionalidad para el nombre. Si no indica ninguna, se usa la HU.
