@@ -32,8 +32,8 @@ La canalización reprueba con **cualquier CVE CRITICAL o HIGH**. En front usa `n
     "piscina": "^5.3.2",
     "@grpc/grpc-js": "^1.14.5",
     "uuid": "^11.1.1",
-    "@angular/build": { "undici": "7.30.1" },
-    "node-gyp": { "undici": "6.29.1" },
+    "@angular/build": { "undici": "7.30.5" },
+    "node-gyp": { "undici": "6.29.2" },
     "webpack-dev-server": "5.2.7"
   }
   ```

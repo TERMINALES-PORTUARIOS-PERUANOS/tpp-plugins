@@ -57,6 +57,7 @@ Sigue su «Checklist rápido»:
   1. Corre `npm audit --omit=dev --audit-level=high --json`.
   2. Descarta los advisories suprimidos por la canalización.
   3. Cualquier advisory HIGH o CRITICAL restante es `[BLOQUEA]`: marca ❌, indica el paquete, el advisory y la versión que lo corrige, y el veredicto es **NO LISTO**.
+  4. **Suprimido no es aprobado:** las supresiones por paquete solo valen para `npm audit`. La etapa OWASP Dependency-Check de la canalización suprime por **CVE**, así que un HIGH o CRITICAL que descartaste en el paso 2 la reprueba igual. Por eso, si ese HIGH o CRITICAL tiene versión corregida (`fixAvailable` no es `false`) y la versión del lock está en el rango vulnerable (`npm ls <paquete> --all`), es `[BLOQUEA Dependency-Check]`: marca ❌, indica la versión instalada y la corregida, propón subir la override y el veredicto es **NO LISTO**. Solo queda ✅ si el advisory no tiene versión corregida.
 
   `npm ls` solo comprueba que el lock esté sincronizado; **no** reemplaza a `npm audit`. Si `npm audit` no se pudo correr (por ejemplo, sin conexión), marca ❌ con el motivo, nunca ✅.
 - **Front — lock:** si cambió `package.json` o `package-lock.json`, revisa también que el lock esté sincronizado (`npm ci --dry-run` o `npm ls`) y que las overrides vigentes sigan.

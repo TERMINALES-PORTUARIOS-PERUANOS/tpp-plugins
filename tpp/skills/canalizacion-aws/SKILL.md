@@ -48,6 +48,8 @@ Consecuencias para el código:
 ## Seguridad (SCA y secretos)
 
 - OWASP Dependency-Check reprueba con cualquier CVE CRITICAL/HIGH: overrides de npm o versiones en Gradle.
+  - **Sus supresiones son por CVE**, no por paquete: `s3://tpp-devops/buildspec/devsecops/frontend-2026-tpp/analisis-sca/dependency-check-suppressions.xml` (7 reglas en dic-2026; la de `undici` solo cubre `CVE-2026-19534`). Un paquete suprimido en `npm audit` reprueba igual aquí con cualquier CVE nuevo.
+  - Ejemplo ya visto (dic-2026): `undici` 7.29.1 pasó `npm audit` (paquete suprimido) y reprobó Dependency-Check con 6 CVE HIGH (corregidos en 7.30.4). Se corrigió con la override `"undici": "^7.30.5"`.
 - **npm audit (fronts):** la canalización corre `npm audit --omit=dev --audit-level=high` y reprueba con cualquier advisory HIGH o CRITICAL no suprimido (en el log aparece `[BLOQUEA]`).
   - **Supresiones vigentes** (dic-2026): paquetes `braces`, `http-cache-semantics`, `brace-expansion` y `undici`, y el advisory `GHSA-fc5q-39xc-vjpf`. Se configuran en CodeBuild, no en el `buildspec` del repo: si el log muestra otra lista, actualiza esta.
   - **Se revisa siempre:** un advisory nuevo puede reprobar un repo que no cambió ninguna dependencia, porque la versión ya estaba en el lock.
