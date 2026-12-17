@@ -68,6 +68,7 @@ Opcionales: `funcionalidad` (para el nombre del archivo; por defecto la HU), `sp
   - Cloud: "Autorizar pase:" con `* repo` en Implementación Backend y en Implementación Frontend.
   - On Premise: "Canalizar SPs:" con los objetos, y "Ejecutar querys:" con los scripts.
   - Se eliminan las filas ocultas de la plantilla (secciones que no aplican a ese tipo de pase). Cada proceso queda con 2 filas vacías como máximo, se renumera la columna Item y debajo de Validación quedan solo 2 filas.
+- **Rollback** (solo On Premise, indicación del DBA): fila 3 con Item `1` y Actividad "Se recupera del TFS". En Cloud la pestaña queda como en la plantilla.
 - La **Ruta on-premise** es la carpeta del archivo en el TFS (solo `tpDesarrolloExterno` y `tpDesarrollo`). El **Repositorio** sale de la solución: `solBD_BDGEverandesExterno` → `BD_BDGEVERANDES` y `B_solBD_Everandes` → `B_solBD_Everandes`.
 
 Para cambiar el formato, reemplaza las plantillas en `assets/` por un RDC más reciente; el script limpia sus datos al generar.

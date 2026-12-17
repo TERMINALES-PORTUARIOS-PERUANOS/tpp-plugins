@@ -43,6 +43,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert car["B4"].value == "Prueba RDC" and car["C8"].value == generar_rdc.hoja(openpyxl.load_workbook(generar_rdc.ASSETS / "plantilla_onpremise.xlsx"), "car")["C8"].value
     assert wb.sheetnames[1].startswith("Ctrl") and generar_rdc.hoja(wb, "ctrl")["E5"].value == "Lider Prueba"
     assert generar_rdc.hoja(wb, "ctrl")["B12"].value is None
+    rb = generar_rdc.hoja(wb, "roll")
+    assert rb["A3"].value == 1 and rb["G3"].value == "Se recupera del TFS"
+    assert generar_rdc.hoja(openpyxl.load_workbook(cloud), "roll")["G3"].value is None  # Cloud no cambia
 
     datos.pop("queries"); datos.pop("cloud")
     js.write_text(json.dumps(datos), encoding="utf-8")

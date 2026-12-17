@@ -209,6 +209,8 @@ def generar_onpremise(d, fecha, destino):
         for c in range(7, 12):
             lt.cell(r, c).value = None
     compactar_linea(lt)
+    rb = hoja(wb, "roll")  # pedido del DBA: en On Premise el rollback se recupera del TFS
+    rb["A3"], rb["G3"] = 1, "Se recupera del TFS"
     vista_inicial(wb)
     wb.save(destino)
 
