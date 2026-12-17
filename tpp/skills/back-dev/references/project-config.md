@@ -1,8 +1,6 @@
 # Configuración base de proyectos (TPP · Java / Spring Boot)
 
-Este archivo es la **única fuente de verdad** para generar y mantener proyectos Java + Spring Boot con GitHub Copilot en VS Code. El prompt [`/nuevo-proyecto`](../.github/prompts/nuevo-proyecto.prompt.md) y todas las reglas en [`.github/instructions/`](../.github/instructions/) leen los valores de aquí.
-
-Si cambias algo en este archivo (por ejemplo, subes la versión de Spring Boot o agregas un motor de BD nuevo), el próximo proyecto generado con `/nuevo-proyecto` usará el valor nuevo automáticamente, y Copilot debería seguir usando estas reglas al generar clases nuevas en proyectos existentes que incluyan este archivo.
+Convenciones para generar y mantener proyectos Java + Spring Boot **nuevos** de TPP (skill `tpp:back-dev`). En un repo existente manda el estilo del repo (ver `convenciones-spring.md`). Las reglas de base de datos y stored procedures son las de la skill `tpp:bd-sql` (sección 11).
 
 > Basado en el relevamiento de los proyectos de ejemplo en `C:\Alexis\Proyectos AWS` (BTS-FASE2, GATE-IN, GATE-OUT, TMS). Donde esos proyectos eran inconsistentes entre sí, aquí se fija **una sola convención** para que todo lo nuevo sea uniforme.
 
@@ -18,7 +16,7 @@ Si cambias algo en este archivo (por ejemplo, subes la versión de Spring Boot o
 | Spring Dependency Management plugin | última compatible con Boot 3.5 | `io.spring.dependency-management` |
 | Spring Cloud BOM | última compatible con Boot 3.5 (verificar tabla de compatibilidad de Spring Cloud) | solo si el proyecto necesita `spring-cloud-*` |
 
-Estos valores son el **default sugerido**. El prompt `/nuevo-proyecto` siempre debe mostrarlos y preguntar si se confirman o se cambian para ese proyecto puntual (por ejemplo, un microservicio que deba integrar con un sistema legado en Java 17).
+Estos valores son el **default sugerido**. Al crear un repo nuevo (`/tpp:back-nuevo`) siempre se deben mostrar y preguntar si se confirman o se cambian para ese proyecto puntual (por ejemplo, un microservicio que deba integrar con un sistema legado en Java 17).
 
 ---
 
@@ -74,7 +72,7 @@ No usar `com.tpp.*` (sin el prefijo `pe`) en proyectos nuevos, aunque existan ej
 | **`mybatis`** | Cuando el proyecto debe reutilizar stored procedures / SQL existentes de un sistema legado (muy común en BTS-FASE2/GATE-IN). Mappers `XxxMapper` con `@Mapper` + `@Select`/`@Insert`/`@Update`. |
 | **`jpa+mybatis`** | Casos híbridos (ej. lectura vía JPA, reportes complejos vía stored procedure MyBatis). Evitar salvo necesidad real — complica el mantenimiento. |
 
-El prompt `/nuevo-proyecto` debe preguntar cuál usar si no es evidente por el contexto (por ejemplo, si el usuario menciona que va a consumir procedimientos almacenados existentes, sugerir `mybatis`).
+Al crear un repo nuevo (`/tpp:back-nuevo`) se debe preguntar cuál usar si no es evidente por el contexto (por ejemplo, si el usuario menciona que va a consumir procedimientos almacenados existentes, sugerir `mybatis`).
 
 **MapStruct NO se agrega por defecto.** Solo agregarlo si el proyecto realmente lo va a usar (evitar el anti-patrón detectado de dependencias declaradas y nunca usadas).
 
@@ -183,11 +181,9 @@ Sufijos de clase obligatorios:
 
 Toda tabla, columna, clave, consulta SQL y stored procedure de estos proyectos sigue el **Estándar de Base de Datos TPP con las revisiones del DBA (25/11 y 01/12/2026)**. La fuente es la skill `tpp:bd-sql` (`SKILL.md` y `references/estandar-bd-tpp.md`); si algo aquí difiere, prevalece esa skill. En resumen: tablas `TBL_<AREA>_<Nombre>`, campos `cp<n|c|d><Nombre>`, PK `cpnID_<Tabla>`, **tipos nativos** (no `TDDU_*`), los 7 campos de auditoría (`cpnID_EstadoRegistro`, `cpcUsuarioCreador`, `cpdCreacion`, `cpcUsuarioCambio`, `cpdCambio`, `cpcUsuarioAnula`, `cpdAnula`) y restricciones con prefijo `PK_`/`FK_`/`AK_`/`IE_`/`IF_`/`DF_`. SP `Obt`/`Lst`/`Agr`/`Mod` con `CREATE PROCEDURE`, `Lst` dinámico con `sp_executesql`, sin `GRANT` ni `OPTION (RECOMPILE)`.
 
-Esto reemplaza/complementa la sección 9: cuando generes una entidad (`model/entity/`), además de los sufijos de clase de esa sección, la entidad debe extender `AuditableEntity` y mapear sus columnas con el estándar `cpx`.
+Complementa la sección 9: una entidad o fila de SP (`model/entity/`) mapea sus columnas con el nombre `cpx` del estándar, incluidas las de auditoría. El back envía el usuario de negocio autenticado (`cpcUsuarioCreador`, `cpcUsuarioCambio`, `cpcUsuarioAnula`), no `CURRENT_USER`; las fechas (`cpdCreacion`, `cpdCambio`, `cpdAnula`) las pone la BD o el SP con `GETDATE()`.
 
 ## 12. Cómo modificar estas reglas
 
-1. Edita este archivo (`docs/project-config.md`).
-2. Si el cambio afecta el código generado por capa (por ejemplo, cambiar el wrapper de respuesta), actualiza también el archivo correspondiente en `.github/instructions/`.
-3. Si el cambio afecta el flujo de creación de un proyecto nuevo (por ejemplo, agregar una pregunta más), actualiza `.github/prompts/nuevo-proyecto.prompt.md`.
-4. No hace falta reiniciar VS Code — Copilot relee estos archivos en cada solicitud.
+1. Edita este archivo en el repo `tpp-plugins` (`tpp/skills/back-dev/references/project-config.md`) y sube la versión del plugin (`tpp/.claude-plugin/plugin.json` y `.claude-plugin/marketplace.json`).
+2. Las reglas de base de datos se cambian en la skill `tpp:bd-sql`, no aquí.
