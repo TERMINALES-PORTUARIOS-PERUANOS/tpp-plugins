@@ -8,11 +8,13 @@ Código real de los repos TPP que ya pasó pruebas, Sonar y uso real. **Cópialo
 
 ## sql
 
-> ⚠️ Los dos ejemplos de SP (`2026-11-15_…` y `2026-11-16_…`) son anteriores a la revisión del DBA (25/11 y
-> 01/12/2026): usan `CREATE OR ALTER`, `[dbo].`, `GRANT` y `(@p IS NULL OR col = @p)`. Tómalos solo por su lógica;
-> el formato de SP vigente es el de `SKILL.md` (sección "Convenciones de SP" y "Scripts versionados").
+Ejemplos con el estándar del DBA (25/11 y 01/12/2026), un objeto por archivo. El resultado del `Grd` y del `Lst` se
+comparó en DEV contra los SP desplegados (mismas filas).
 
-- `2026-11-15_…cpcUrlSolucion.sql`: columna nueva idempotente + SP `Grd` completo + pasos para los SP que no se
-  tienen (`Obt`, `Agr`, `Mod`, `Cbo`) + verificación.
-- `2026-11-16_palTBL_SEG_MiembroSolucionLst.sql`: SP nuevo con variables de tabla (sin `#tmp` ni cursores),
-  regla de acceso, mismas columnas que el `Grd`, orden de despliegue y verificación.
+- `20261115_001_alter_TBL_SEG_Solucion_add_cpcUrlSolucion.sql`: migración de columna nueva (`NOT NULL` con default
+  `''` y constraint con nombre, rollback en la cabecera), orden de despliegue, pasos para los SP cuyo texto no se
+  tiene (`Obt`, `Agr`, `Mod`, `Cbo`) y verificación.
+- `palTBL_SEG_SolucionGrd.sql`: modificación de un SP existente con la columna nueva: listado dinámico con
+  `sp_executesql` e `IF @p IS NOT NULL`, tipos nativos, `CREATE PROCEDURE` con rollback `DROP`.
+- `palTBL_SEG_MiembroSolucionLst.sql`: `Lst` nuevo con regla de acceso: tabla temporal `#TBL_…` con alias `TBL_…`
+  (una variable tabla no se ve dentro de `sp_executesql`), filtro dinámico, mismas columnas que el `Grd`.
