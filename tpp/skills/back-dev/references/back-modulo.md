@@ -16,7 +16,7 @@ Antes de escribir, abre en el repo destino un módulo hermano completo (controll
 
 ## 1. Convención de stored procedures (maestra)
 
-`palTBL_<MOD>_<Entidad><Op>` con `Op` ∈ `Obt` (uno por id), `Lst` (listado con filtros), `Grd` (grilla), `Agr` (alta), `Mod` (modificación). Parámetros `@cpn…` numéricos, `@cpc…` texto, `@cpd…` fecha. Campos de auditoría: `cpcUsuarioCreador` (alta) y `cpcUSuarioActualizador` (modificación; ojo con la **S** mayúscula del SP).
+`palTBL_<MOD>_<Entidad><Op>` con `Op` ∈ `Obt` (uno por id), `Lst` (listado con filtros), `Grd` (grilla), `Agr` (alta), `Mod` (modificación). Parámetros `@cpn…` numéricos, `@cpc…` texto, `@cpd…` fecha. Campos de auditoría: `cpcUsuarioCreador` (alta) y `cpcUSuarioActualizador` (modificación; ojo con la **S** mayúscula del SP). Esto describe los SP **existentes** de maestra: se llaman tal cual. Un SP o tabla **nuevos** siguen la skill `tpp:bd-sql` (listado `Lst` dinámico, no `Grd` nuevos; auditoría `cpcUsuarioCambio`/`cpdCambio` y `cpcUsuarioAnula`/`cpdAnula`).
 
 ## 2. Pasos
 
