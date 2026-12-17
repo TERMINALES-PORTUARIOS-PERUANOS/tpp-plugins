@@ -1,179 +1,166 @@
-# Estándar de Base de Datos — Terminales Portuarios Peruanos (marzo 2023)
+# Estándar de Base de Datos TPP
 
-Transcripción/distillado del documento oficial `Estandart_BD_TPP.pdf` (aportado por el usuario) para que Copilot pueda aplicarlo al generar entidades, repositorios/mappers, scripts DDL y consultas. Ante cualquier duda o cambio futuro del estándar oficial, ese PDF es la fuente de verdad; este archivo es su traducción operativa para el código.
+Fuente: `Standart_de_SQL_2020_V2.pdf` (TPP-AD-ST-Estándar_Base_de_Datos, Jefatura de Sistemas; v02 15/04/2013 Pedro Valle, v03 02/02/2020 Abimael Cisneros).
+Ruta original: `OneDrive - TERMINALES PORTUARIOS PERUANOS\2. Área SDC\2. Estandares\Standart_de_SQL_2020_V2.pdf`.
 
-> Motor de referencia: **SQL Server**. Si el proyecto usa otro motor (PostgreSQL, MySQL, Oracle — ver `docs/project-config.md` sección 5), aplica el mismo espíritu de nomenclatura (prefijos, sufijos, mayúsculas en tablas) adaptando los tipos de dato al motor elegido; anótalo explícitamente en el proyecto si hay una divergencia.
+> **Precedencia.** Lo que diga el `SKILL.md` de la skill `tpp:bd-sql` (reglas del equipo y revisiones del DBA, p. ej. 25/11/2026) prevalece sobre este documento cuando difieran.
+> **Tipos `TDDU_*`: NO usar.** El documento aún los lista, pero se deben usar **tipos de datos nativos** de SQL Server (`BIGINT`, `INT`, `SMALLINT`, `VARCHAR(n)`, `DATETIME`, `DECIMAL(p,s)`, `BIT`…), también en parámetros de SP. Indicación del usuario, 25/11/2026.
 
-## 1. Bases de datos
+---
 
-Prefijo `BD_` + nombre de la empresa/grupo/particularidad. Ej.: `BD_TPP`, `BD_GrupoTPPReporte`.
+## 1. Base de datos
 
-## 2. Grupos lógicos (filegroups)
+- Motor: Microsoft SQL Server.
+- Nombre: prefijo `BD_` + nombre descriptivo (empresa/grupo). Ej.: `BD_GEVERANDES`, `BD_TPP`, `BD_GrupoTPPReporte`. Las BD antiguas se mantienen.
+- **Grupos lógicos (filegroups):** `GRP_` + 3 letras del área (`GRP_MGE` generales, `GRP_DOC` documentarias, `GRP_OPE` operaciones, `GRP_SEG` seguridad). Para agrupar tablas de un mismo documento: `GRP_DOC_MDO`, `GRP_SEG_Auditoria`. No usar el grupo `PRIMARY`.
+- **Archivos de datos:** nombre de la BD + grupo lógico sin `GRP` + `_AAAAMM`; `.MDF` principal, `.NDF` secundarios, `.LDF` log. Ej.: `D:\MSSQL\DATA\BD_GrupoTPP\BD_GEverandes_SEG_Auditoria_201108.NDF`.
+  - Tamaño inicial 64 MB; crecimiento de 64 MB (limitado). Poco transaccionales: 64 MB ilimitado.
+- **Log:** nombre de la BD + `_Log` (`BD_GEverandes_Log.LDF`), de preferencia en otro disco (en DEV/QA misma carpeta). Archivos adicionales: `_Log_AAAAMM`.
+- Resto de la configuración: por defecto.
 
-`GRP_` + 3 letras de área/departamento (+ opcional `_` + agrupación de un documento). Ej.: `GRP_MGE` (Genérico), `GRP_DOC` (Documentario), `GRP_OPE` (Operaciones), `GRP_SEG` (Seguridad). Nunca usar el filegroup `PRIMARY` por defecto para tablas de negocio.
+## 2. Diagramas
 
-## 3. Diagramas
+`DGR_` + 3 letras del sistema + `_` + descripción. Ej.: `DGR_OPE_Recepcion`.
 
-`DGR_` + 3 letras del sistema/subsistema + `_` + nombre descriptivo. Ej.: `DGR_OPE_Recepcion`.
+## 3. Tablas
 
-## 4. Tablas — regla central
+### 3.1 Nombre
+- `TBL_` + 3 letras del área de origen + `_` + nombre **en singular**. Ej.: `TBL_OPE_Almacen`, `TBL_SEG_UsuarioGrupo`.
+- Tablas usadas por varias áreas o con el mismo significado en varias: `MGE` (Maestro Genérico). Ej.: `TBL_MGE_Persona`, `TBL_MGE_Pais`.
+- Tablas de un mismo documento: área + nombre del documento + parte. Ej.: `TBL_OPE_ControlRecepcion`, `TBL_OPE_ControlRecepcionDetalle`.
 
-```
-TBL_<AREA>_<Nombre>
-```
+### 3.2 Tipos definidos por el usuario
+El documento define `TDDU_*` (`TDDU_IDBig`, `TDDU_EstadoRegistro`, `TDDU_FechaCreador`…). **No usarlos: tipos nativos** (ver nota arriba).
+- Fechas de creación y actualización las asigna el **servidor de BD**: en `INSERT` se omiten (default) y en `UPDATE` la fecha de modificación se asigna con la fecha del servidor (`GETDATE()`).
 
-- `<AREA>`: 3 letras del área que origina/usa mayoritariamente los datos (`MGE` = Maestro Genérico, cuando la tabla es transversal a varias áreas o no tiene un área específica; `OPE`, `DOC`, `SEG`, `LOG`, `FAC`, etc. según el dominio).
-- `<Nombre>`: en **singular**, PascalCase, relacionado con el dato que almacena.
-- Tablas de un mismo documento que se agrupan (cabecera/detalle) usan una abreviatura de 3 letras extra después del área: `TBL_OPE_ControlRecepcion` (cabecera), `TBL_OPE_ControlRecepcionDetalle`, `TBL_OPE_ControlRecepcionCaja`.
+### 3.3 Tipos para parámetros de valores de tabla (TVP)
+`TDDUTVP_` + tabla que recibe los datos (+ descripción si hay más de uno).
 
-Ejemplos: `TBL_MGE_Persona`, `TBL_MGE_Pais`, `TBL_LOG_Almacen`, `TBL_SEG_UsuarioGrupo`, `TBL_SEG_AuditoriaAcceso`.
+### 3.4–3.5 Campos no clave
+- Prefijo `cp` + tipo + nombre: `cpn` numérico/moneda/decimal/bit, `cpc` texto (`char`, `varchar`, `text`), `cpd` fecha/hora, `cpi` imagen, `cpo` objeto. Ej.: `cpnCantidadDetalleCaja`, `cpdFechaNacimiento`.
+- No permiten `NULL` y tienen valor por defecto, salvo excepciones.
 
-## 5. Tipos de datos definidos por el usuario (TDDU)
+### 3.6 Clave identity
+`cpnID_` + nombre de la tabla sin `TBL_` ni área. `INT IDENTITY`; en tablas de movimientos `BIGINT`. No nulo. Ej.: `TBL_OPE_Recepcion` → `cpnID_Recepcion`.
 
-Prefijo `TDDU_` + descripción, basados en tipos nativos de SQL Server. Tabla completa (usar el tipo definido cuando exista uno que calce; si no, usar el tipo nativo de SQL Server más cercano):
+### 3.7–3.8 NULL, constraints y defaults
 
-| TDDU | Tipo SQL | length | precision | scale | Null |
-|---|---|---|---|---|---|
-| TDDU_Duplicacion | bigint | 8 | 19 | 0 | NO |
-| TDDU_Eliminado | bigint | 8 | 19 | 0 | NO |
-| TDDU_IDBig | bigint | 8 | 19 | 0 | NO |
-| TDDU_IDBigLibre | bigint | 8 | 19 | 0 | SI |
-| TDDU_IDBigNotNull | bigint | 8 | 19 | 0 | NO |
-| TDDU_Inactivo | bit | 1 | 1 | 0 | NO |
-| TDDU_Activo | bit | 1 | 1 | 0 | NO |
-| TDDU_Anio | char | 4 | 0 | 0 | NO |
-| TDDU_Codigo5 | char | 5 | 0 | 0 | NO |
-| TDDU_Codigo10 | char | 10 | 0 | 0 | NO |
-| TDDU_NombreSigla | char | 4 | 0 | 0 | NO |
-| TDDU_TipoDato | char | 1 | 0 | 0 | NO |
-| TDDU_FechaOpcional | datetime | 8 | 23 | 3 | SI |
-| TDDU_FechaObligatoria | datetime | 8 | 23 | 3 | NO |
-| TDDU_FechaActualizador | datetime | 8 | 23 | 3 | SI |
-| TDDU_FechaCreador | datetime | 8 | 23 | 3 | NO |
-| TDDU_Bulto | decimal | 9 | 18 | 4 | NO |
-| TDDU_Decimal2 | decimal | 9 | 18 | 2 | NO |
-| TDDU_Peso | decimal | 9 | 18 | 3 | NO |
-| TDDU_Porcentual | decimal | 5 | 9 | 2 | NO |
-| TDDU_Volumen | decimal | 9 | 18 | 4 | NO |
-| TDDU_IDNotNull | int | 4 | 10 | 0 | NO |
-| TDDU_EnteroPositivo | int | 4 | 10 | 0 | NO |
-| TDDU_ID | int | 4 | 10 | 0 | NO |
-| TDDU_IDLibre | int | 4 | 10 | 0 | SI |
-| TDDU_Monto | money | 8 | 19 | 4 | NO |
-| TDDU_Small | smallint | 2 | 5 | 0 | NO |
-| TDDU_EstadoRegistro | smallint | 2 | 5 | 0 | NO |
-| TDDU_Texto | text | 16 | 0 | 0 | NO |
-| TDDU_PermisoAcceso | tinyint | 1 | 3 | 0 | NO |
-| TDDU_Tinyint | tinyint | 1 | 3 | 0 | NO |
-| TDDU_UniqueID | uniqueidentifier | 16 | 0 | 0 | NO |
-| TDDU_Imagen | varbinary | -1 | 0 | 0 | SI |
-| TDDU_Varbinary | varbinary | -1 | 0 | 0 | SI |
-| TDDU_Observacion | varchar | 1000 | 0 | 0 | NO |
-| TDDU_Referencia | varchar | 100 | 0 | 0 | NO |
-| TDDU_UsuarioActualizador | varchar | 30 | 0 | 0 | NO |
-| TDDU_UsuarioCreador | varchar | 30 | 0 | 0 | NO |
-| TDDU_TextoLargo | varchar | -1 (MAX) | 0 | 0 | NO |
-| TDDU_Telefono | varchar | 30 | 0 | 0 | NO |
-| TDDU_NombreApellido | varchar | 35 | 0 | 0 | NO |
-| TDDU_NombreCorto | varchar | 10 | 0 | 0 | NO |
-| TDDU_EstacionActualizador | varchar | 18 | 0 | 0 | NO |
-| TDDU_EstacionCreador | varchar | 18 | 0 | 0 | NO |
-
-## 6. Campos
-
-### 6.1 Campos no clave
-
-Prefijo `cp` + letra de tipo `x` + nombre del atributo en PascalCase (sin espacios):
-
-| `x` | Categoría de dato |
-|---|---|
-| `n` | numérico, moneda, decimal, bit |
-| `c` | varchar, char, text (string) |
-| `d` | datetime, date, time |
-| `i` | imágenes |
-| `o` | objetos |
-
-Ejemplos: `cpnCantidadDetalleCaja`, `cpcDescripcionTipoAlmacen`, `cpdFechaNacimiento`, `cpiTrabajador`.
-
-No deben permitir `NULL` salvo excepción justificada (ver 6.3), y deben tener valor por defecto salvo excepción.
-
-### 6.2 Campo identity / clave primaria
-
-```
-cpnID_<NombreTabla-sin-prefijo-TBL-ni-area>
-```
-
-Tipo `int` (identity); en tablas de **movimientos/transacciones** usar `bigint`. Nunca permite `NULL`.
-
-Ejemplos: `TBL_LOG_TipoAlmacen` → `cpnID_TipoAlmacen`; `TBL_MGE_Pais` → `cpnID_Pais`; `TBL_FAC_VENVentaCab` → `cpnID_VENVentaCab`.
-
-### 6.3 Excepciones a "no permitir NULL"
-
-- Campo fecha, si al crear el registro el dato aún no aplica (según análisis).
-- Campos foráneos opcionales, si al crear el registro el dato aún no se conoce (según análisis).
-
-### 6.4 Tabla de referencia Null / Constraint / Default
-
-| Tipo de campo | Null | Constraint | Default |
+| Tipo de campo | NULL | Constraint | Default |
 |---|---|---|---|
-| Identity (PK) | NO | `> 0` | correlativo (identity) |
-| FK obligatorio | NO | dato de referencia | si es necesario |
-| FK opcional | SI | dato de referencia | si es necesario |
-| String obligatorio | NO | `<> ''` | si es necesario |
-| String opcional | NO (con default) | si es necesario | si es necesario |
-| Numérico (usado en operaciones) | NO | si es necesario | `0` u otro |
+| Identity | No | > 0 | Correlativo |
+| Foráneo obligatorio | No | Dato de referencia | Si es necesario |
+| Foráneo no obligatorio | Sí | Dato de referencia | Si es necesario |
+| String obligatorio | No | `<> ''` | Si es necesario |
+| String no obligatorio | No | Si es necesario | Si es necesario |
+| Numérico (siempre con dato) | No | Si es necesario | 0 u otro |
 
-### 6.5 Columnas de auditoría (obligatorias en toda tabla transaccional/maestra)
+- Excepciones a NULL: fechas que no aplican al crear el registro y foráneos que se registran después.
+- Strings: nunca `NULL`; default `''` cuando el dato no es obligatorio. Numéricos usados en operaciones: nunca `NULL`.
+- Auditoría de creación (usuario, fecha, PC): obligatoria, `NOT NULL`, sin espacios. Defaults posibles: `CURRENT_USER`, `CURRENT_TIMESTAMP`, `HOST_NAME()`.
+- Auditoría de modificación: usuario y PC `NOT NULL` (admiten `''`); fecha de modificación admite `NULL`.
 
-**Creación** — obligatorias, `NOT NULL`, sin permitir espacios en blanco:
+### 3.9–3.13 Claves e índices
+- PK: `PK_` + nombre de la tabla.
+- Alternate key: `AK_` + campos. Inversion entry: `IE_` + campos.
+- FK: `FK_` + tablas/campos. Inversion FK: `IF_` + tabla hija + tabla padre.
+- Se aceptan los nombres que genere el diseñador E-R.
 
-| Columna | Tipo (TDDU) | Default sugerido |
-|---|---|---|
-| `cpcUsuarioCreador` | `TDDU_UsuarioCreador` (varchar 30) | `CURRENT_USER` (o el usuario de negocio autenticado, ver nota) |
-| `cpdFechaCreacion` | `TDDU_FechaCreador` (datetime NOT NULL) | `CURRENT_TIMESTAMP` — se graba en el servidor de BD |
-| `cpcEstacionCreador` | `TDDU_EstacionCreador` (varchar 18) | `HOST_NAME()` |
-
-**Modificación** — `cpcUsuarioActualizador`/`cpcEstacionActualizador` son `NOT NULL` (permiten espacios), `cpdFechaActualizacion` (`TDDU_FechaActualizador`) permite `NULL` hasta la primera modificación.
-
-> **Nota de implementación (no está en el PDF, es una decisión de la plantilla):** `CURRENT_USER`/`HOST_NAME()` identifican el login/host de la conexión SQL, que en una app con pool de conexiones suele ser una cuenta de servicio, no el usuario final. Por eso, en el backend Spring: **la aplicación setea explícitamente `cpcUsuarioCreador`/`cpcUsuarioActualizador` con el usuario de negocio autenticado** (extraído del token/sesión) antes de persistir; `cpdFechaCreacion`/`cpdFechaActualizacion` sí se delegan al default de la base de datos (columna `insertable=false` en JPA para creación, o gestionada por Hibernate con `@CreationTimestamp`/`@UpdateTimestamp` si el equipo prefiere que la aplicación las controle — decidir una sola vez por proyecto y dejarlo dicho en su README). Ver `AuditableEntity` en [`.github/instructions/database.instructions.md`](../.github/instructions/database.instructions.md).
-
-## 7. Claves y restricciones
-
-| Objeto | Prefijo | Patrón |
-|---|---|---|
-| Primary Key | `PK_` | `PK_<NombreTabla>` |
-| Alternate Key | `AK_` | `AK_<CamposInvolucrados>` |
-| Inversion Entry (índice no único) | `IE_` | `IE_<CamposInvolucrados>` |
-| Foreign Key | `FK_` | `FK_<TablaOrigen>_<TablaDestino>` |
-| Inversion Foreign Key | `IF_` | `IF_<TablaHija><TablaPadre>` |
-
-Pueden usarse los nombres autogenerados por el diseñador entidad-relación cuando coincidan con este patrón.
-
-## 8. Estilo de consultas DML
+## 4. DML
 
 - Indentación con TAB.
-- Nunca `SELECT *` — listar columnas explícitamente.
-- Evitar tablas temporales (`#tmp`) — preferir variables tipo tabla (`DECLARE @t TABLE (...)`).
-- Evitar cursores.
-- Cada tabla nueva referenciada en el `FROM` empieza en su propia línea, con la relación del `JOIN` a continuación.
-- Alias = nombre de tabla completo (sin prefijos de una sola letra tipo `a`, `b`); si la misma tabla aparece más de una vez, usar un alias descriptivo que la diferencie, no una letra suelta.
-- En el `ON` del `JOIN`: primer campo = columna de la tabla que se está uniendo (referenciada), segundo = columna de la tabla base (referencia).
-- Palabras reservadas de SQL en **MAYÚSCULAS** (`SELECT`, `FROM`, `INNER JOIN`, `WHERE`, `AND`...).
+- Nunca `SELECT *`: listar columnas.
+- Preferir **variables tabla** sobre tablas temporales; evitar cursores.
+- Cada tabla nueva del `FROM` en su propia línea, comenzando por el tipo de relación (`INNER JOIN`…).
+- **Alias = nombre de la tabla** (o sin prefijos); nunca alias de una letra. Si la misma tabla se usa dos veces, el nombre + algo que la distinga.
+- En el `ON`, el primer campo es el de la tabla que se une y el segundo el de la tabla de referencia: `INNER JOIN TBL_B ON TBL_B.cpnID_A = TBL_A.cpnID_A`. Condiciones adicionales con `AND` (ver formato en el `SKILL.md` de la skill `tpp:bd-sql`).
+- Palabras reservadas en MAYÚSCULAS.
 
-Ejemplo correcto:
+## 5. Vistas
 
+`vis` + tabla principal. Ej.: `visTBL_MGE_Ubigeo`.
+
+## 6. Procedimientos almacenados
+
+### Nombre
+`pal` + nombre de la tabla + operación:
+
+| Sufijo | Uso |
+|---|---|
+| `Agr` | Agregar |
+| `Mod` | Modificar |
+| `Eli` | Eliminar |
+| `Obt` | Obtener un registro (solo columnas de la tabla) |
+| `Lst` | Lista asociada a otras tablas |
+| `Rep` | Reporte |
+| `Cbo` | Combo clave-valor |
+| `Gri` / `Grd` | Grilla |
+| `ModEstado` | Cambio de estado (eliminación lógica) |
+
+- Procesos especiales: sufijo descriptivo **después** de la operación: `ObtActivos`, `LstActivos`, `AgrSuplentes`, `ModEspecial`, `LstPendiente`, `LstSinRecalada`.
+- Masivos: `AgrXML` (XML), `AgrPVT`/`TVP` (parámetros de valores de tabla).
+- Otros: nombre relacionado con la tabla de donde se obtienen principalmente los datos.
+
+### 6.1 Cabecera de documentación
 ```sql
-SELECT
-    TBL_MGE_Empresa.cpcNombEmpresa,
-    TBL_MGE_TipoDocumento.cpcTipoDocumento
-FROM TBL_MGE_Empresa
-    INNER JOIN TBL_MGE_TipoDocumento
-        ON TBL_MGE_Empresa.cpnID_TipoDocumento = TBL_MGE_TipoDocumento.cpnID_TipoDocumento
+--**********************************************
+-- Autor - Creación : <autor> - <dd/mm/aaaa>
+-- Descripción      : <qué hace>
+-- Modificación     : Controlado por TFS
+--**********************************************
 ```
+(El formato vigente del equipo, con `Descripcion` / `Modificacion` / `Rollback`, está en el `SKILL.md` de la skill `tpp:bd-sql`.)
 
-## 9. Cómo aplica esto al código Java (resumen — detalle en `database.instructions.md`)
+### 6.2 Sentencias iniciales
+`SET NOCOUNT ON`; en consultas y reportes también `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED`.
 
-- Nombre de tabla → `@Table(name = "TBL_<AREA>_<Nombre>")`.
-- Nombre de columna → `@Column(name = "cpxNombreCampo")`, con el campo Java en camelCase **sin** el prefijo `cpx` (ej. columna `cpcNombEmpresa` → campo Java `nombEmpresa`).
-- PK `cpnID_<Tabla>` → campo Java `id` en la propia entidad; cuando esa misma columna aparece como FK en otra tabla, el campo Java relacionado se nombra según la entidad referenciada (`empresa`, con `@JoinColumn(name = "cpnID_Empresa")`), no `idEmpresa` suelto salvo que el proyecto prefiera exponer el id crudo en un DTO.
-- Las 5-6 columnas de auditoría se heredan de una única clase base `AuditableEntity` (`@MappedSuperclass`) — no se repiten campo por campo en cada entidad.
+### 6.3 Parámetros
+Mismo nombre que el campo (`@cpnID_TipoDespacho INT = NULL OUTPUT`, `@cpcTipoDespacho VARCHAR(50)`, `@cpdFechaVigencia DATETIME = NULL`). Los que no son campos siguen el mismo patrón de prefijos.
+
+### 6.4 Retorno de identity
+Parámetro `OUTPUT` con el nombre del campo; asignar con `SCOPE_IDENTITY()`. En el `INSERT` se omite la columna identity.
+
+### 6.5–6.7 Errores y transacciones
+- Retornar `0` = éxito, `1` = error (`RETURN`).
+- `BEGIN TRANSACTION` lo más tarde posible, justo antes del `INSERT/UPDATE/DELETE`.
+- Patrón:
+  ```sql
+  BEGIN TRANSACTION
+  -- código
+  IF @@ERROR <> 0 GOTO Error
+  IF @@TRANCOUNT > 0 COMMIT TRANSACTION
+  RETURN 0
+  Error:
+  IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION
+  RETURN 1
+  ```
+- Al llamar a otro SP: `DECLARE @return_status BIT = 0; EXEC @return_status = palX ...; IF @@ERROR <> 0 OR @return_status <> 0 GOTO Error`.
+- Errores de negocio: `RAISERROR ('mensaje', 16, 1)` seguido de `IF @@ERROR <> 0 GOTO Error` (error 50000, controlable desde el cliente).
+
+## 7. Funciones
+
+`fun` + tabla principal + descripción; genéricas `funMGE_` (ej.: `funMGE_Feriado`). Misma cabecera que los SP.
+
+## 8. Variables
+
+Locales: `@` + `I` + tipo + nombre (`@InDato` numérico, `@IcDato` texto). Si representan un campo, el nombre del campo (`@cpnID_Almacen`).
+
+## 9–11. Cursores, temporales y variables tabla
+
+- Cursores (evitar): `cur` + tabla. Ej.: `curMGE_Empresa`.
+- Tablas temporales (evitar): `#tem` + tabla. Ej.: `#temMGE_Empresa`.
+- Variables tabla (preferidas): `@vta` + tabla. Ej.: `@vtaMGE_Empresa`.
+
+## 11.1–11.5 Seguridad, reglas y triggers
+
+- Usuarios y permisos según políticas de seguridad (los gestiona el DBA; no van en los scripts de SP).
+- Roles: `rbd_` + función. Ej.: `rbd_Tpp`.
+- Check constraints: `CHK_` + descripción (`CHK_MayorCero`, `CHK_NoEspacios`); no usar `sp_bindrule`. Strings sin espacios y numéricos sin negativos, salvo excepciones.
+- Defaults: `DF_` + descripción.
+- Triggers: `tri` + tabla + `Agr`/`Mod`/`Eli` (+ descripción). Ej.: `triTBL_MGE_EmbarcadorAgr`.
+
+## 11.6 Campos estándar
+
+- Auditoría según el documento: `cpdFechaCreador`, `cpcUsuarioCreador`, `cpcEstacionCreador`, `cpdFechaModificador`, `cpcUsuarioModificador`, `cpcEstacionModificador`. **En BD_GEVERANDES el equipo usa** `cpnID_EstadoRegistro`, `cpcUsuarioCreador`, `cpdCreacion`, `cpcUsuarioCambio`, `cpdCambio`, `cpcUsuarioAnula`, `cpdAnula` (ver el `SKILL.md` de la skill `tpp:bd-sql`).
+- Estado: `cpnID_EstadoRegistro` (FK a `TBL_MGE_EstadoRegistro`): `1` Activo, `2` Inactivo, `3` Anulado. Activo/Inactivo en maestros; Activo/Anulado en transaccionales.
+- `cpnEliminado`: eliminación lógica; al eliminar se graba el mismo id del registro (antes verificar que no esté referenciado; si lo está, inactivar). Puede formar parte de claves secundarias.
+- `cpnDuplicacion`: permite romper la unicidad de claves secundarias cuando se requiere duplicar.

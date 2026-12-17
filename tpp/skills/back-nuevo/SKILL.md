@@ -63,11 +63,13 @@ tengo acceso, leyendo la BD (solo lectura).
 2. Diseña antes de codificar y dime en 5-10 líneas: endpoints (método, ruta, request/response), SP que usa cada uno
    y si hace falta un SP nuevo. Una sola llamada a BD por endpoint siempre que se pueda (nada de N llamadas en bucle).
 3. Si hace falta SQL nuevo o cambios en SP:
-   - escríbelo en sql/AAAA-MM-DD_<descripcion>.sql, idempotente (CREATE OR ALTER, IF COL_LENGTH…), con cabecera de
-     propósito, orden de despliegue, GRANT EXECUTE al usuario del microservicio y EXEC de verificación;
+   - sigue tpp:bd-sql: un objeto por archivo en sql/<NombreObjeto>.sql, USE BD_GEVERANDES + GO, cabecera con
+     Descripcion y Rollback (DROP del objeto), CREATE PROCEDURE (nunca ALTER ni CREATE OR ALTER), sin GRANT (lo da
+     el DBA), Lst dinámico con sp_executesql e IF @p IS NOT NULL, sin OPTION (RECOMPILE), tipos nativos; indica
+     orden de despliegue y EXEC de verificación;
    - pruébalo como consulta temporal de solo lectura (cuerpo con DECLARE de los parámetros), nunca creándolo en la
      BD compartida sin mi permiso;
-   - recuerda: INSERT EXEC no se anida; parámetros nuevos con = NULL; mismas columnas que el Grd para reutilizar el
+   - recuerda: INSERT EXEC no se anida; parámetros nuevos con = NULL; mismas columnas que el Lst/Grd existente para reutilizar el
      mapeo con @ResultMap.
 4. Implementa: controlador → interfaz de servicio → impl → mapper MyBatis (@Select("EXEC …"), @Param con el nombre
    del SP, @Results con id + @ResultMap para no duplicar). Parámetros Java nuevos en camelCase. Sin credenciales en
@@ -86,7 +88,7 @@ tengo acceso, leyendo la BD (solo lectura).
 
 ## Entregables (al final, en este orden)
 1. Resumen de endpoints creados/modificados (método, ruta, ejemplo de respuesta JSON).
-2. Script SQL (ruta del archivo) y orden de despliegue: 1) SQL + GRANT, 2) microservicio, 3) front.
+2. Script SQL (ruta del archivo) y orden de despliegue: 1) SQL (permiso de ejecución lo da el DBA), 2) microservicio, 3) front.
 3. Resultado real de pruebas y cobertura (número de pruebas, exit code, métodos nuevos cubiertos).
 4. Riesgos o pendientes (permisos, datos a corregir, timeouts) y qué no pude verificar.
 5. Si cambió algo que consume un front: la URL exacta a llamar y la colección Postman / ENDPOINTS.md actualizados.

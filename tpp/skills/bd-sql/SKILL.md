@@ -1,6 +1,6 @@
 ---
 name: bd-sql
-description: Trabajo con la BD SQL Server BD_GEVERANDES y sus stored procedures (palTBL_*) desde los microservicios TPP con MyBatis: convenciones de SP, scripts SQL versionados e idempotentes, orden de despliegue, permisos GRANT EXECUTE, cómo probar un SP sin crear nada (consulta temporal de solo lectura), límites conocidos (INSERT EXEC anidado, columnas que no devuelve un listado) y tablas de seguridad (soluciones, menús, miembros, grupos). Úsala al crear o cambiar un SP, un mapper MyBatis o un endpoint que lee o escribe BD_GEVERANDES, o al investigar datos de seguridad.
+description: Trabajo con la BD SQL Server BD_GEVERANDES y sus stored procedures (palTBL_*) desde los microservicios TPP con MyBatis: convenciones de SP aprobadas por el DBA (Obt/Lst/Agr/Mod, Lst dinámico con sp_executesql, CREATE PROCEDURE con rollback DROP, sin RECOMPILE, tipos nativos, campos de auditoría), scripts SQL versionados, orden de despliegue, cómo probar un SP sin crear nada (consulta temporal de solo lectura), límites conocidos (INSERT EXEC anidado, columnas que no devuelve un listado) y tablas de seguridad (soluciones, menús, miembros, grupos). Úsala al crear o cambiar un SP, un mapper MyBatis o un endpoint que lee o escribe BD_GEVERANDES, o al investigar datos de seguridad.
 ---
 
 # BD_GEVERANDES y stored procedures
@@ -21,41 +21,133 @@ description: Trabajo con la BD SQL Server BD_GEVERANDES y sus stored procedures 
 
 ## Estándar de BD TPP (objetos nuevos)
 
-Toda tabla, columna, clave o consulta nueva sigue el **Estándar de Base de Datos TPP (marzo 2023)**: detalle completo
-en `references/estandar-bd-tpp.md` (leerlo solo al crear tablas o columnas). Lo esencial:
+Toda tabla, columna, clave o consulta nueva sigue el **Estándar de Base de Datos TPP** de la Jefatura de Sistemas con
+las **revisiones del DBA (25/11/2026 y 01/12/2026)**: detalle en `references/estandar-bd-tpp.md` (leerlo al crear
+tablas o columnas). **Si el documento y esta skill difieren, prevalece esta skill.** Lo esencial:
 
-- Tablas `TBL_<AREA>_<NombreSingular>` (`MGE`, `SEG`, `OPE`, `DOC`, `LOG`, `FAC`…); PK `cpnID_<Nombre>` (`int`
-  identity; `bigint` en movimientos).
-- Columnas `cp` + tipo (`n` numérico/bit, `c` texto, `d` fecha, `i` imagen, `o` objeto) + PascalCase:
-  `cpcUrlSolucion`, `cpdFechaCreacion`. Tipos `TDDU_*` cuando existan. Sin `NULL` salvo fechas o FK que aún no aplican.
-- Auditoría: `cpcUsuarioCreador`, `cpdFechaCreacion`, `cpcEstacionCreador`, `cpcUsuarioActualizador`,
-  `cpdFechaActualizacion`, `cpcEstacionActualizador` (el back envía el usuario de negocio, no `CURRENT_USER`).
-- Restricciones `PK_`, `FK_<Origen>_<Destino>`, `AK_`, `IE_`, `IF_`.
-- DML: palabras reservadas en MAYÚSCULAS, nunca `SELECT *`, **variables de tabla en vez de `#tmp`**, sin cursores,
-  alias = nombre completo de la tabla, cada `JOIN` en su línea con `ON <tabla unida>.col = <tabla base>.col`.
+- Tablas `TBL_<AREA>_<NombreSingular>` (`MGE`, `SEG`, `OPE`, `DOC`, `LOG`, `FAC`…); PK `cpnID_<Nombre>` `BIGINT
+  IDENTITY(1,1)`; FK con el nombre de la columna referenciada (`cpnID_<TablaReferenciada>`).
+- Columnas `cp` + tipo (`n` numérico/bit, `c` texto, `d` fecha) + PascalCase: `cpcUrlSolucion`, `cpdFechaMovimiento`.
+- **Tipos nativos siempre** (`BIGINT`, `INT`, `SMALLINT`, `VARCHAR(n)`, `DATETIME`, `DECIMAL(p,s)`, `BIT`…), también en
+  parámetros de SP. **No usar `TDDU_*`** aunque el documento los liste.
+- **Auditoría (7 campos obligatorios en tablas nuevas)**, con constraints con nombre (`DF_<Tabla>_<Campo>`,
+  `FK_<Tabla>_EstadoRegistro`); usuarios `VARCHAR(50)` (y los parámetros `@cpcUsuario*` también):
+
+  ```sql
+  cpnID_EstadoRegistro SMALLINT    NOT NULL CONSTRAINT DF_TBL_XXX_Nombre_EstadoRegistro  DEFAULT 1,  -- FK a TBL_MGE_EstadoRegistro
+  cpcUsuarioCreador    VARCHAR(50) NOT NULL CONSTRAINT DF_TBL_XXX_Nombre_UsuarioCreador DEFAULT '',
+  cpdCreacion          DATETIME    NOT NULL CONSTRAINT DF_TBL_XXX_Nombre_Creacion       DEFAULT GETDATE(),
+  cpcUsuarioCambio     VARCHAR(50) NOT NULL CONSTRAINT DF_TBL_XXX_Nombre_UsuarioCambio  DEFAULT '',
+  cpdCambio            DATETIME    NULL,
+  cpcUsuarioAnula      VARCHAR(50) NOT NULL CONSTRAINT DF_TBL_XXX_Nombre_UsuarioAnula   DEFAULT '',
+  cpdAnula             DATETIME    NULL
+  ```
+
+  El back envía el usuario de negocio (no `CURRENT_USER`). `cpnID_EstadoRegistro`: `1` activo, `2` anulado (soft
+  delete, nunca `DELETE` físico); al anular se llenan `cpcUsuarioAnula`/`cpdAnula` y no se tocan los de cambio. Las
+  tablas existentes no se migran salvo pedido explícito.
+- Restricciones `PK_<Tabla>`, `FK_<Origen>_<Destino>`, `AK_`, `IE_`, `IF_`, `DF_`.
+- Una tabla nueva se entrega con sus 4 SP CRUD (`Obt`, `Lst`, `Agr`, `Mod`).
 
 ## Convenciones de SP
 
-- Nombre: `palTBL_<MOD>_<Tabla><Acción>`: `Grd` (listar con filtros opcionales), `Obt` (uno), `Agr` (agregar, id
-  `OUTPUT`), `Mod`, `Eli`, `Cbo` (combo), `Lst` (lista especial).
-- Encabezado: `SET NOCOUNT ON` y `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED` en los de lectura.
-- Parámetros opcionales con `= NULL` y filtro `(@p IS NULL OR columna = @p)`; tipos de dominio `TDDU_ID`,
-  `TDDU_EstadoRegistro`.
-- Un SP nuevo de lectura devuelve **las mismas columnas** que el `Grd` equivalente, para reutilizar el mapeo en MyBatis
-  (`@ResultMap`).
+- Nombre: `pal` + tabla + operación: `Obt` (uno por PK), `Lst` (listado con filtros opcionales, joins permitidos),
+  `Agr` (INSERT, id `OUTPUT` con `SCOPE_IDENTITY()`), `Mod` (UPDATE; siempre `cpcUsuarioCambio` y `cpdCambio =
+  GETDATE()`), `Eli`/`ModEstado` (anulación lógica), `Cbo` (combo). **El listado con filtros de los SP nuevos es
+  `Lst`**; `Grd`/`Gri` es nomenclatura antigua: se mantienen los `Grd` existentes, no se crean nuevos.
+- **`Obt`**: SQL estático, **sin joins**, solo columnas de la tabla, filtro **solo por la PK** (no filtrar por
+  `cpnID_EstadoRegistro`).
+- **`Lst`**: **siempre SQL dinámico con `sp_executesql`**, parámetros opcionales `= NULL`, `WHERE 1 = 1` y cada filtro
+  agregado con `IF @p IS NOT NULL SET @WHERE = @WHERE + N' AND Tabla.col = @p'`. El estado de la tabla principal es un
+  parámetro opcional más, no un filtro fijo. **Nunca `(@p IS NULL OR col = @p)`** (genera mal plan; aplica también a
+  `Agr`/`Mod` que filtren por parámetros opcionales).
+- Lectura (`Obt`, `Lst`): `SET NOCOUNT ON` y `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED`. Escritura: `SET NOCOUNT ON`.
+- **Nunca `OPTION (RECOMPILE)`**, en ningún SP.
+- **Sin funciones sobre columnas en `WHERE` ni en `ON`** (`ISNULL`, `COALESCE`, `RTRIM`, `CONVERT`, `CAST`… impiden
+  usar índices). Columna que admite NULL: `col IS NOT NULL AND col = valor`; `NOT NULL`: `col = valor`. En `SELECT` y
+  `ORDER BY` sí se permiten.
+- **El `ON` va en la misma línea que el `JOIN`**, con sus condiciones adicionales:
+  `INNER JOIN TBL_B ON TBL_B.cpnID_A = TBL_A.cpnID_A AND TBL_B.cpnEliminado = 0`.
+- **Sin alias de tabla**: nombre completo (`TBL_OPE_Movimiento.cpnID_Movimiento`). Solo cuando es obligatorio (tabla
+  temporal, `OUTER`/`CROSS APPLY`, subconsulta derivada, misma tabla dos veces) y **siempre empezando con `TBL_`**:
+  `FROM #TBL_DOC_Filtro TBL_DOC_Filtro`, `TBL_MGE_Puerto TBL_MGE_PuertoDescarga`. Nunca alias cortos (`c`, `V`).
+- Sin `[dbo].` ni corchetes innecesarios. Palabras reservadas en MAYÚSCULAS, nunca `SELECT *`, sin cursores.
+- Un SP nuevo de lectura que reemplaza o acompaña a otro devuelve **las mismas columnas**, para reutilizar el mapeo en
+  MyBatis (`@ResultMap`).
 - Parámetros nuevos en un SP existente siempre con valor por defecto, para no romper a otros llamadores.
+
+Esqueleto de `Lst`:
+
+```sql
+USE BD_GEVERANDES
+GO
+
+-- ********************************************
+-- Descripcion : <qué hace / HU>
+-- Modificacion: <dd/mm/aaaa - qué cambió> (solo al modificar)
+-- Rollback    : DROP PROCEDURE palTBL_XXX_NombreLst;
+-- ********************************************
+
+CREATE PROCEDURE palTBL_XXX_NombreLst
+(
+    @cpnID_Param1         BIGINT   = NULL,
+    @cpnID_EstadoRegistro SMALLINT = NULL
+)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
+
+    DECLARE @SQL   NVARCHAR(MAX);
+    DECLARE @WHERE NVARCHAR(1000) = '';
+
+    SET @SQL = N'
+    SELECT
+        TBL_XXX_Nombre.cpnID_XXX,
+        TBL_XXX_Nombre.cpcDescripcion,
+        TBL_MGE_EstadoRegistro.cpcEstadoRegistro,
+        TBL_XXX_Nombre.cpdCreacion
+    FROM TBL_XXX_Nombre
+        LEFT JOIN TBL_MGE_EstadoRegistro ON TBL_MGE_EstadoRegistro.cpnID_EstadoRegistro = TBL_XXX_Nombre.cpnID_EstadoRegistro
+    WHERE 1 = 1';
+
+    IF @cpnID_Param1 IS NOT NULL
+        SET @WHERE = @WHERE + N' AND TBL_XXX_Nombre.cpnID_Param1 = @cpnID_Param1';
+
+    IF @cpnID_EstadoRegistro IS NOT NULL
+        SET @WHERE = @WHERE + N' AND TBL_XXX_Nombre.cpnID_EstadoRegistro = @cpnID_EstadoRegistro';
+
+    SET @SQL = @SQL + @WHERE + N'
+    ORDER BY TBL_XXX_Nombre.cpdCreacion DESC;';
+
+    EXEC sp_executesql
+        @SQL,
+        N'@cpnID_Param1 BIGINT, @cpnID_EstadoRegistro SMALLINT',
+        @cpnID_Param1         = @cpnID_Param1,
+        @cpnID_EstadoRegistro = @cpnID_EstadoRegistro;
+END
+```
 
 ## Scripts versionados
 
-- En el repo del microservicio: `sql/AAAA-MM-DD_<descripcion>.sql`.
-- Idempotentes: `IF COL_LENGTH('dbo.Tabla','columna') IS NULL ALTER TABLE …`, `CREATE OR ALTER PROCEDURE`.
-- Cabecera con: para qué sirve, qué endpoint lo usa, **orden de despliegue** ("1) este script, 2) el microservicio;
-  si va al revés el endpoint responde 500 'Could not find stored procedure'") y una sección de verificación con
-  `EXEC` de ejemplo.
-- Incluir el `GRANT EXECUTE ON dbo.<sp> TO [<usuario del microservicio>]` (los permisos se dan SP por SP: con el SP
-  creado pero sin permiso, el endpoint responde 500).
-- Si no tienes el texto actual de un SP que hay que modificar, no lo reescribas entero: describe los pasos exactos
-  ("agregar en el SELECT…", "agregar el parámetro … = NULL").
+- **Un objeto por archivo**, con el nombre del objeto (`palTBL_OPE_MovimientoLst.sql`); en el repo del microservicio,
+  bajo `sql/` (cambios incrementales de tabla: `sql/AAAAMMDD_NNN_<accion>_<objeto>_<descripcion>.sql`).
+- Encabezado obligatorio: `USE BD_GEVERANDES` (o `Terminal`) en la primera línea, `GO` en la siguiente, una línea en
+  blanco y la cabecera de comentarios con `Descripcion`, `Modificacion` (al modificar) y **`Rollback`** = `DROP` del
+  objeto (`-- Rollback    : DROP PROCEDURE palTBL_XXX_NombreLst;`).
+- **`CREATE PROCEDURE` siempre** (nunca `ALTER` ni `CREATE OR ALTER`), también al modificar: el rollback de la
+  cabecera ya indica el `DROP`. Igual con tablas, vistas y funciones (`CREATE`).
+- **Sin `GRANT`**: los permisos los gestiona el DBA. En el pase, avisar que el SP nuevo necesita permiso de ejecución
+  para el usuario del microservicio (sin él, el endpoint responde 500).
+- Indicar el **orden de despliegue** ("1) este script, 2) el microservicio; si va al revés el endpoint responde 500
+  'Could not find stored procedure'") y un `EXEC` de verificación.
+- Sin snapshots previos (`*_pre_<motivo>.sql`): los SP se versionan en TFS.
+- **Modificar un SP existente**: leer primero su definición (`SELECT OBJECT_DEFINITION(OBJECT_ID('dbo.<sp>'))`, no
+  `sp_helptext`, que duplica saltos de línea) y cambiar **sobre esa definición**, preservando estructura, lógica,
+  nombres de variables y comentarios (se agregan, no se reescriben). Como parte del cambio, **reemplazar los alias** por
+  el nombre completo y quitar `[dbo].`/corchetes; otras desviaciones no se refactorizan de oficio (mencionarlas). Si no
+  tienes el texto actual, no lo reescribas entero: describe los pasos exactos ("agregar en el SELECT…", "agregar el
+  parámetro … = NULL").
 
 ## Scripts de seguridad de una aplicación: 1) menús 2) perfiles (formato de Seguridad TI)
 
