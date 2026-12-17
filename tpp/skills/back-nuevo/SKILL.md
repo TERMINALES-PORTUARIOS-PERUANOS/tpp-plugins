@@ -52,7 +52,7 @@ tengo acceso, leyendo la BD (solo lectura).
 - Respuestas cortas: qué cambió, resultado real de pruebas y pendientes. Sin repetir el código en el chat.
 
 ## Cómo trabajar
-0. Si es un repo NUEVO: parte del template C:\Alexis\Proyectos AWS\tpp-spring-boot-template
+0. Si es un repo NUEVO: parte de un microservicio TPP existente (/tpp:back-nuevo-copia copia su estructura)
    (convenciones de tpp:back-dev: paquete pe.com.tpp.<dominio>, ApiResponse<T>, GlobalExceptionHandler,
    application.yaml único con ${VARIABLES}, docs/variables-entorno.md, Dockerfile amazoncorretto:21) y deja listo
    build.gradle con las versiones parchadas, JaCoCo, sonar-project.properties SIN token y los buildspec.

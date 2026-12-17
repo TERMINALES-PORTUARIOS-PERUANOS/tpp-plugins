@@ -6,7 +6,7 @@
 - **Existente**: imitar el estilo del repo aunque difiera de lo de abajo (p. ej. `tpp-ms-sop-gestion_seguridad` usa
   `com.tpp.ms`, `Resultado<T>` con `codigo/mensaje/datos`, `TimeLogger.startAuditLog/endAuditLog`, MyBatis con SPs).
   No reestructurar ni renombrar lo que ya está: solo lo nuevo, consistente con lo vecino.
-- **Nuevo**: partir del template `C:\Alexis\Proyectos AWS\tpp-spring-boot-template`. Fuente de verdad:
+- **Nuevo**: partir de un microservicio TPP existente (`/tpp:back-nuevo-copia`). Fuente de verdad:
   `references/project-config.md` (y la skill `tpp:bd-sql` para la base de datos).
   Resumen:
 

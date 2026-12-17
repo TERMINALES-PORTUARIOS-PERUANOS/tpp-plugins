@@ -2,7 +2,7 @@
 
 Convenciones para generar y mantener proyectos Java + Spring Boot **nuevos** de TPP (skill `tpp:back-dev`). En un repo existente manda el estilo del repo (ver `convenciones-spring.md`). Las reglas de base de datos y stored procedures son las de la skill `tpp:bd-sql` (sección 11).
 
-> Basado en el relevamiento de los proyectos de ejemplo en `C:\Alexis\Proyectos AWS` (BTS-FASE2, GATE-IN, GATE-OUT, TMS). Donde esos proyectos eran inconsistentes entre sí, aquí se fija **una sola convención** para que todo lo nuevo sea uniforme.
+> Basado en el relevamiento de los proyectos de ejemplo de TPP (BTS-FASE2, GATE-IN, GATE-OUT, TMS). Donde esos proyectos eran inconsistentes entre sí, aquí se fija **una sola convención** para que todo lo nuevo sea uniforme.
 
 ---
 
