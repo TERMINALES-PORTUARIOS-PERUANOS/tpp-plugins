@@ -11,6 +11,8 @@ GO
 --                       Ejemplo del estandar DBA (25/11 y 01/12/2026): SQL dinamico con sp_executesql e
 --                       IF @p IS NOT NULL (antes (@p IS NULL OR col = @p)), tipos nativos (antes TDDU_*),
 --                       ON en la misma linea del JOIN con la tabla unida primero.
+--                       23/12/2026 - Revision DBA: LIKE sin concatenar % en el SP (el backend envia '%valor%'
+--                       o NULL); parametros LIKE con 2 caracteres mas que la columna.
 -- Orden despliegue    : 1) 20261115_001_alter_TBL_SEG_Solucion_add_cpcUrlSolucion.sql, 2) este SP,
 --                       3) el microservicio.
 -- Rollback            : DROP PROCEDURE palTBL_SEG_SolucionGrd;
@@ -20,11 +22,11 @@ CREATE PROCEDURE palTBL_SEG_SolucionGrd
 (
     @cpnID_Solucion         INT          = NULL,
     @cpnID_SolucionTipo     INT          = NULL,
-    @cpcSolucion            VARCHAR(120) = NULL,
-    @cpcDescripcionSolucion VARCHAR(300) = NULL,
-    @cpcVersion             VARCHAR(15)  = NULL,
+    @cpcSolucion            VARCHAR(122) = NULL,  -- LIKE: columna + 2 para los %
+    @cpcDescripcionSolucion VARCHAR(302) = NULL,
+    @cpcVersion             VARCHAR(17)  = NULL,
     @cpnID_EstadoRegistro   SMALLINT     = NULL,
-    @cpcSolucionTipo        VARCHAR(35)  = NULL
+    @cpcSolucionTipo        VARCHAR(37)  = NULL
 )
 AS
 BEGIN
@@ -75,8 +77,8 @@ BEGIN
 
     EXEC sp_executesql
         @SQL,
-        N'@cpnID_Solucion INT, @cpnID_SolucionTipo INT, @cpcSolucion VARCHAR(120), @cpcDescripcionSolucion VARCHAR(300),
-          @cpcVersion VARCHAR(15), @cpnID_EstadoRegistro SMALLINT, @cpcSolucionTipo VARCHAR(35)',
+        N'@cpnID_Solucion INT, @cpnID_SolucionTipo INT, @cpcSolucion VARCHAR(122), @cpcDescripcionSolucion VARCHAR(302),
+          @cpcVersion VARCHAR(17), @cpnID_EstadoRegistro SMALLINT, @cpcSolucionTipo VARCHAR(37)',
         @cpnID_Solucion         = @cpnID_Solucion,
         @cpnID_SolucionTipo     = @cpnID_SolucionTipo,
         @cpcSolucion            = @cpcSolucion,

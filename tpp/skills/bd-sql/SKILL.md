@@ -61,6 +61,12 @@ tablas o columnas). **Si el documento y esta skill difieren, prevalece esta skil
   agregado con `IF @p IS NOT NULL SET @WHERE = @WHERE + N' AND Tabla.col = @p'`. El estado de la tabla principal es un
   parámetro opcional más, no un filtro fijo. **Nunca `(@p IS NULL OR col = @p)`** (genera mal plan; aplica también a
   `Agr`/`Mod` que filtren por parámetros opcionales).
+- **`LIKE` sin concatenar `%` en el SP** (revisión DBA 23/12/2026): el backend envía el valor ya con los porcentajes
+  (`%valor%`) y el SP solo compara: `SET @WHERE = @WHERE + N' AND Tabla.cpcCampo LIKE @cpcCampo'`. Nunca
+  `LIKE ''%'' + @cpcCampo + ''%''`. El parámetro se declara con **al menos 2 caracteres más que la columna** (en el SP
+  y en la lista de `sp_executesql`) para no truncar los `%`: columna `VARCHAR(120)` → `@cpcCampo VARCHAR(122)`. Filtro
+  vacío: el backend envía `NULL`, no `%%`. Al cambiar un SP existente, **SP y backend se ajustan y despliegan juntos**:
+  sin los `%`, el `LIKE` pasa a buscar igualdad.
 - Lectura (`Obt`, `Lst`): `SET NOCOUNT ON` y `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED`. Escritura: `SET NOCOUNT ON`.
 - **Nunca `OPTION (RECOMPILE)`**, en ningún SP.
 - **Sin funciones sobre columnas en `WHERE` ni en `ON`** (`ISNULL`, `COALESCE`, `RTRIM`, `CONVERT`, `CAST`… impiden
@@ -265,6 +271,12 @@ ArrayList<SolucionResponse> listarPorMiembro(@Param("cpcMiembro") String cpcMiem
 
 - Agregar con id generado: `SET NOCOUNT ON; DECLARE @id INT; EXEC sp @id = @id OUTPUT, …; SELECT @id AS cpnID_X`.
 - Al cambiar un `@Results` existente (p. ej. ponerle `id`), el endpoint que lo usa no cambia: mismo SP, columnas y JSON.
+- Filtros `LIKE`: los `%` se arman en **Java** (service), no en el SQL del mapper ni en el SP; el mapper pasa el valor
+  tal cual (`@cpcSolucion = #{cpcSolucion, jdbcType=VARCHAR}`). Filtro vacío o en blanco → `null`, no `"%%"`:
+
+  ```java
+  String filtro = (texto == null || texto.isBlank()) ? null : "%" + texto.trim() + "%";
+  ```
 
 
 > Rutas `skills/...`: relativas a la raíz del plugin `tpp`. Desde la carpeta de esta skill, sube dos niveles (`../../skills/...`).
